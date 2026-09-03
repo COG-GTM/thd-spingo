@@ -1,3 +1,4 @@
+source "/home/${USER}/.secrets/common.env"
 
 die() { echo "$*" 1>&2 ; exit 1; }
 join_by() { local d=$1; shift; echo -n "$1"; shift; printf "%s" "$${@/#/$d}"; }
@@ -85,7 +86,7 @@ EOF
     -CAkey /${USER}/certbot/${DNS_DOMAIN}_wildcard.key \
     -CAcreateserial \
     -out "/${USER}/x509/$${CERT_NAME}-client.crt" \
-    -passin pass:${WILDCARD_KEYSTORE} \
+    -passin "pass:$${KEYSTORE_PASS}" \
     -extensions v3_req \
     -extfile "/${USER}/x509/$${CERT_NAME}-group.conf"
 

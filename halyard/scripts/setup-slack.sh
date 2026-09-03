@@ -1,7 +1,8 @@
 #!/bin/bash
 
+source "/home/${USER}/.secrets/common.env"
+
 SPINNAKER_BOT="spinnakerbot"
-TOKEN_FROM_SLACK="${TOKEN_FROM_SLACK}"
 
 %{ for deployment in deployments ~}
 if [[ "$TOKEN_FROM_SLACK" != "no-slack" ]]; then

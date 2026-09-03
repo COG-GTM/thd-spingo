@@ -56,11 +56,9 @@ runuser -l ${USER} -c 'sudo mv linux-amd64/helm /usr/bin'
 runuser -l ${USER} -c 'rm -rf linux-amd64'
 runuser -l ${USER} -c 'helm repo add stable https://kubernetes-charts.storage.googleapis.com/'
 
-#this is hard coded because it is necessary name.
-runuser -l ${USER} -c 'echo "${REPLACE}" | base64 -d > /home/${USER}/${USER}.json'
-
-runuser -l ${USER} -c 'gcloud auth activate-service-account --key-file=/home/${USER}/${USER}.json'
-runuser -l ${USER} -c 'gsutil -m rsync -x ".*\.kube/http-cache/|.*\.kube/cache/|.*\.kube/config" -d -r gs://${BUCKET} /${USER}'
+runuser -l ${USER} -c 'gsutil -m rsync -x ".*\.kube/http-cache/|.*\.kube/cache/|.*\.kube/config|.*\.secrets/" -d -r gs://${BUCKET} /${USER}'
+runuser -l ${USER} -c 'mkdir -p /home/${USER}/.secrets && chmod 700 /home/${USER}/.secrets'
+runuser -l ${USER} -c 'gsutil -m rsync -r gs://${BUCKET}/.secrets /home/${USER}/.secrets && chmod 600 /home/${USER}/.secrets/*.env'
 runuser -l ${USER} -c 'curl -LO https://storage.googleapis.com/spinnaker-artifacts/spin/$(curl -s https://storage.googleapis.com/spinnaker-artifacts/spin/latest)/linux/amd64/spin'
 runuser -l ${USER} -c 'chmod +x spin'
 runuser -l ${USER} -c 'sudo mv spin /usr/local/bin/spin'
