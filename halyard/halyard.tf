@@ -36,10 +36,6 @@ data "vault_generic_secret" "keystore_pass" {
   path = "secret/${var.gcp_project}/keystore_pass"
 }
 
-data "vault_generic_secret" "halyard_svc_key" {
-  path = data.terraform_remote_state.spinnaker.outputs.spinnaker_halyard_service_account_key_path
-}
-
 data "vault_generic_secret" "spinnaker_ui_address" {
   for_each = data.terraform_remote_state.static_ips.outputs.ship_plans
   path     = "secret/${var.gcp_project}/spinnaker_ui_url/${each.key}"
@@ -114,7 +110,6 @@ data "template_file" "make_update_keystore_script" {
 
   vars = {
     DNS             = var.cloud_dns_hostname
-    KEYSTORE_PASS   = data.vault_generic_secret.keystore_pass.data["value"]
     PROJECT         = var.gcp_project != var.managed_dns_gcp_project ? var.managed_dns_gcp_project : var.gcp_project
     DNS_SA_KEY_PATH = "/${var.service_account_name}/.gcp/certbot.json"
     USER            = var.service_account_name
@@ -165,7 +160,6 @@ data "template_file" "cert_script" {
     USER              = var.service_account_name
     DOMAIN            = replace(var.gcp_admin_email, "/^.*@/", "")
     DNS_DOMAIN        = var.cloud_dns_hostname
-    WILDCARD_KEYSTORE = data.vault_generic_secret.keystore_pass.data["value"]
   }
 }
 
@@ -191,10 +185,9 @@ data "template_file" "start_script" {
   vars = {
     GOOGLE_PROJECT          = var.gcp_project
     USER                    = var.service_account_name
-    BUCKET                  = "${var.gcp_project}${var.bucket_name}"
+    BUCKET                  = local.halyard_bucket
     PROJECT                 = var.gcp_project
     SPIN_CLUSTER_ACCOUNT    = "spin_cluster_account"
-    REPLACE                 = base64encode(jsonencode(data.vault_generic_secret.halyard_svc_key.data))
     SCRIPT_INGRESS          = base64encode(data.template_file.ingress.rendered)
     SCRIPT_SSL              = base64encode(data.template_file.setupSSLMultiple.rendered)
     SCRIPT_OAUTH            = base64encode(data.template_file.setupOAuthMultiple.rendered)
@@ -228,7 +221,7 @@ data "template_file" "start_script" {
       USER = var.service_account_name
     }))
     SCRIPT_SLACK = base64encode(templatefile("./scripts/setup-slack.sh", {
-      TOKEN_FROM_SLACK = data.vault_generic_secret.slack_token.data["value"]
+      USER            = var.service_account_name
       deployments      = [for s in keys(data.terraform_remote_state.static_ips.outputs.ship_plans) : s]
     }))
     SCRIPT_QUICKSTART = base64encode(templatefile("./scripts/quickstart.sh", {
@@ -248,7 +241,7 @@ data "template_file" "resetgcp" {
 
   vars = {
     USER                 = var.service_account_name
-    BUCKET               = "${var.gcp_project}${var.bucket_name}"
+    BUCKET               = local.halyard_bucket
     PROJECT              = var.gcp_project
     SPIN_CLUSTER_ACCOUNT = "spin_cluster_account"
   }
@@ -259,7 +252,7 @@ data "template_file" "halpush" {
 
   vars = {
     USER   = var.service_account_name
-    BUCKET = "${var.gcp_project}${var.bucket_name}"
+    BUCKET = local.halyard_bucket
   }
 }
 
@@ -268,7 +261,7 @@ data "template_file" "halget" {
 
   vars = {
     USER   = var.service_account_name
-    BUCKET = "${var.gcp_project}${var.bucket_name}"
+    BUCKET = local.halyard_bucket
   }
 }
 
@@ -300,7 +293,6 @@ data "template_file" "setupSSL" {
     DNS             = var.cloud_dns_hostname
     SPIN_UI_IP      = data.google_compute_address.ui[each.key].address
     SPIN_API_IP     = data.google_compute_address.api[each.key].address
-    KEYSTORE_PASS   = data.vault_generic_secret.keystore_pass.data["value"]
     KUBE_COMMANDS   = data.template_file.k8ssl[each.key].rendered
     DEPLOYMENT_NAME = each.key
   }
@@ -333,8 +325,6 @@ data "template_file" "setupOAuth" {
   vars = {
     USER                = var.service_account_name
     API_URL             = "https://${data.vault_generic_secret.spinnaker_api_address[each.key].data["url"]}"
-    OAUTH_CLIENT_ID     = data.vault_generic_secret.gcp_oauth.data["client-id"]
-    OAUTH_CLIENT_SECRET = data.vault_generic_secret.gcp_oauth.data["client-secret"]
     DOMAIN              = replace(var.gcp_admin_email, "/^.*@/", "")
     ADMIN_EMAIL         = var.gcp_admin_email
     DEPLOYMENT_NAME     = each.key
@@ -355,12 +345,6 @@ data "template_file" "setupHalyard" {
     SPIN_API_IP                     = data.google_compute_address.api[each.key].address
     SPIN_REDIS_ADDR                 = data.vault_generic_secret.vault_redis[each.key].data["address"]
     DB_CONNECTION_NAME              = data.vault_generic_secret.db_address[each.key].data["address"]
-    DB_SERVICE_USER_PASSWORD        = data.vault_generic_secret.orca_db_service_user_password[each.key].data["password"]
-    DB_MIGRATE_USER_PASSWORD        = data.vault_generic_secret.orca_db_migrate_user_password[each.key].data["password"]
-    DB_CLOUDDRIVER_SVC_PASSWORD     = data.vault_generic_secret.clouddriver_db_service_user_password[each.key].data["password"]
-    DB_CLOUDDRIVER_MIGRATE_PASSWORD = data.vault_generic_secret.clouddriver_db_migrate_user_password[each.key].data["password"]
-    DB_FRONT50_SVC_PASSWORD         = data.vault_generic_secret.front50_db_service_user_password[each.key].data["password"]
-    DB_FRONT50_MIGRATE_PASSWORD     = data.vault_generic_secret.front50_db_migrate_user_password[each.key].data["password"]
     DEPLOYMENT_NAME                 = each.key
     DEPLOYMENT_INDEX                = index(keys(data.terraform_remote_state.static_ips.outputs.ship_plans), each.key)
     VAULT_ADDR                      = data.terraform_remote_state.spinnaker.outputs.vault_hosts_map[each.key]
@@ -525,6 +509,37 @@ data "vault_generic_secret" "gcp_oauth" {
   path = "secret/${var.gcp_project}/gcp-oauth"
 }
 
+locals {
+  halyard_bucket = "${var.gcp_project}${var.bucket_name}"
+}
+
+resource "google_storage_bucket_object" "common_secrets" {
+  name         = ".secrets/common.env"
+  bucket       = local.halyard_bucket
+  content_type = "text/plain"
+  content      = <<-EOT
+    KEYSTORE_PASS='${replace(data.vault_generic_secret.keystore_pass.data["value"], "'", "'\\''")}'
+    OAUTH_CLIENT_ID='${replace(data.vault_generic_secret.gcp_oauth.data["client-id"], "'", "'\\''")}'
+    OAUTH_CLIENT_SECRET='${replace(data.vault_generic_secret.gcp_oauth.data["client-secret"], "'", "'\\''")}'
+    TOKEN_FROM_SLACK='${replace(data.vault_generic_secret.slack_token.data["value"], "'", "'\\''")}'
+  EOT
+}
+
+resource "google_storage_bucket_object" "deployment_secrets" {
+  for_each     = data.terraform_remote_state.static_ips.outputs.ship_plans
+  name         = ".secrets/${each.key}.env"
+  bucket       = local.halyard_bucket
+  content_type = "text/plain"
+  content      = <<-EOT
+    DB_SERVICE_USER_PASSWORD='${replace(data.vault_generic_secret.orca_db_service_user_password[each.key].data["password"], "'", "'\\''")}'
+    DB_MIGRATE_USER_PASSWORD='${replace(data.vault_generic_secret.orca_db_migrate_user_password[each.key].data["password"], "'", "'\\''")}'
+    DB_CLOUDDRIVER_SVC_PASSWORD='${replace(data.vault_generic_secret.clouddriver_db_service_user_password[each.key].data["password"], "'", "'\\''")}'
+    DB_CLOUDDRIVER_MIGRATE_PASSWORD='${replace(data.vault_generic_secret.clouddriver_db_migrate_user_password[each.key].data["password"], "'", "'\\''")}'
+    DB_FRONT50_SVC_PASSWORD='${replace(data.vault_generic_secret.front50_db_service_user_password[each.key].data["password"], "'", "'\\''")}'
+    DB_FRONT50_MIGRATE_PASSWORD='${replace(data.vault_generic_secret.front50_db_migrate_user_password[each.key].data["password"], "'", "'\\''")}'
+  EOT
+}
+
 resource "google_compute_instance" "halyard_spin_vm" {
   name         = "halyard-thd-spinnaker"
   machine_type = "n1-standard-4"
@@ -557,6 +572,10 @@ resource "google_compute_instance" "halyard_spin_vm" {
   }
 
   metadata_startup_script = data.template_file.start_script.rendered
+  depends_on = [
+    google_storage_bucket_object.common_secrets,
+    google_storage_bucket_object.deployment_secrets,
+  ]
 
   service_account {
     email  = data.terraform_remote_state.spinnaker.outputs.spinnaker_halyard_service_account_email

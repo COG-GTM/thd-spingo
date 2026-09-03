@@ -1,3 +1,4 @@
+source "/home/${USER}/.secrets/${DEPLOYMENT_NAME}.env"
 
 if [ ! -d /${USER}/.hal ]; then
   mkdir /${USER}/.hal
@@ -206,7 +207,7 @@ sql:
   connectionPool:
     jdbcUrl: jdbc:mysql://localhost:3306/orca?useSSL=false&useUnicode=true&characterEncoding=utf8
     user: orca_service
-    password: ${DB_SERVICE_USER_PASSWORD}
+    password: $${DB_SERVICE_USER_PASSWORD}
     connectionTimeout: 5000
     maxLifetime: 30000
     # MariaDB-specific:
@@ -214,7 +215,7 @@ sql:
   migration:
     jdbcUrl: jdbc:mysql://localhost:3306/orca?useSSL=false&useUnicode=true&characterEncoding=utf8
     user: orca_migrate
-    password: ${DB_MIGRATE_USER_PASSWORD}
+    password: $${DB_MIGRATE_USER_PASSWORD}
 
 # Ensure we're only using SQL for accessing execution state
 executionRepository:
@@ -252,7 +253,7 @@ sql:
       default: true
       jdbcUrl: jdbc:mysql://localhost:3306/clouddriver?useSSL=false&useUnicode=true&characterEncoding=utf8
       user: clouddriver_service
-      password: ${DB_CLOUDDRIVER_SVC_PASSWORD}
+      password: $${DB_CLOUDDRIVER_SVC_PASSWORD}
       # password: depending on db auth and how spinnaker secrets are managed
     # The following tasks connection pool is optional. At Netflix, clouddriver
     # instances pointed to Aurora read replicas have a tasks pool pointed at the
@@ -260,11 +261,11 @@ sql:
     # separate tasks pool.
     tasks:
       user: clouddriver_service
-      password: ${DB_CLOUDDRIVER_SVC_PASSWORD}
+      password: $${DB_CLOUDDRIVER_SVC_PASSWORD}
       jdbcUrl: jdbc:mysql://localhost:3306/clouddriver?useSSL=false&useUnicode=true&characterEncoding=utf8
   migration:
     user: clouddriver_migrate
-    password: ${DB_CLOUDDRIVER_MIGRATE_PASSWORD}
+    password: $${DB_CLOUDDRIVER_MIGRATE_PASSWORD}
     jdbcUrl: jdbc:mysql://localhost:3306/clouddriver?useSSL=false&useUnicode=true&characterEncoding=utf8
 
 redis:
@@ -289,10 +290,10 @@ sql:
       default: true
       jdbcUrl: jdbc:mysql://localhost:3306/front50?useSSL=false&useUnicode=true&characterEncoding=utf8
       user: front50_service
-      password: ${DB_FRONT50_SVC_PASSWORD}
+      password: $${DB_FRONT50_SVC_PASSWORD}
   migration:
     user: front50_migrate
-    password: ${DB_FRONT50_MIGRATE_PASSWORD}
+    password: $${DB_FRONT50_MIGRATE_PASSWORD}
     jdbcUrl: jdbc:mysql://localhost:3306/front50?useSSL=false&useUnicode=true&characterEncoding=utf8
 
 spinnaker:

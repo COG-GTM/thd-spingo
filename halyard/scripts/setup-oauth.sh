@@ -1,6 +1,7 @@
+source "/home/${USER}/.secrets/common.env"
 
-CLIENT_ID="${OAUTH_CLIENT_ID}"
-CLIENT_SECRET="${OAUTH_CLIENT_SECRET}"
+CLIENT_ID="$${OAUTH_CLIENT_ID}"
+CLIENT_SECRET="$${OAUTH_CLIENT_SECRET}"
 PROVIDER=google
 DOMAIN="${DOMAIN}"                   # Your organization's domain.
 ADMIN="${ADMIN_EMAIL}"              # An administrator's email address
