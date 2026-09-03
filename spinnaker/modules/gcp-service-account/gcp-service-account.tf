@@ -21,7 +21,7 @@ resource "vault_generic_secret" "service_account_key" {
 }
 
 resource "google_storage_bucket_object" "service_account_key_storage" {
-  for_each     = var.create_and_store_key ? { enabled = true } : {}
+  for_each     = var.create_and_store_key && var.store_key_in_bucket ? { enabled = true } : {}
   name         = ".gcp/${var.service_account_name}.json"
   content      = base64decode(google_service_account_key.svc_key["enabled"].private_key)
   bucket       = var.bucket_name
