@@ -223,7 +223,9 @@ module "spinnaker_onboarding_service_account" {
   bucket_name            = module.halyard_storage.bucket_name
   gcp_project            = var.gcp_project
   roles = [
-    "roles/container.admin",
+    "roles/container.admin"
+  ]
+  self_roles = [
     "roles/iam.serviceAccountTokenCreator"
   ]
   create_and_store_key = false
@@ -277,13 +279,26 @@ module "halyard_service_account" {
   gcp_project          = var.gcp_project
   roles = [
     "roles/storage.admin",
-    "roles/iam.serviceAccountKeyAdmin",
     "roles/container.admin",
     "roles/browser",
-    "roles/container.clusterAdmin",
-    "roles/iam.serviceAccountUser",
-    "roles/iam.serviceAccountTokenCreator"
+    "roles/container.clusterAdmin"
   ]
+}
+
+# Halyard may only act as / mint tokens for the per-cluster Spinnaker service
+# accounts, never for arbitrary service accounts in the project.
+locals {
+  halyard_impersonation_grants = {
+    for pair in setproduct(keys(module.k8s.service_account_name_map), ["roles/iam.serviceAccountUser", "roles/iam.serviceAccountTokenCreator"]) :
+    "${pair[0]}/${pair[1]}" => { service_account = pair[0], role = pair[1] }
+  }
+}
+
+resource "google_service_account_iam_member" "halyard_cluster_sa_access" {
+  for_each           = local.halyard_impersonation_grants
+  service_account_id = module.k8s.service_account_name_map[each.value.service_account]
+  role               = each.value.role
+  member             = "serviceAccount:${module.halyard_service_account.service_account_email}"
 }
 
 resource "google_kms_crypto_key_iam_member" "halyard_encrypt_decrypt" {

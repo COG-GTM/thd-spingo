@@ -9,6 +9,13 @@ resource "google_project_iam_member" "roles" {
   member   = "serviceAccount:${google_service_account.service_account.email}"
 }
 
+resource "google_service_account_iam_member" "self_roles" {
+  for_each           = { for r in var.self_roles : r => r }
+  service_account_id = google_service_account.service_account.name
+  role               = each.key
+  member             = "serviceAccount:${google_service_account.service_account.email}"
+}
+
 resource "google_service_account_key" "svc_key" {
   for_each           = var.create_and_store_key ? { enabled = true } : {}
   service_account_id = google_service_account.service_account.name
