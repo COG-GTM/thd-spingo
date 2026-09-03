@@ -129,6 +129,8 @@ module "spinnaker_gcp_service_account" {
   bucket_name          = module.halyard_storage.bucket_name
   gcp_project          = var.gcp_project
   roles                = ["roles/storage.admin", "roles/browser"]
+  create_and_store_key = true
+  store_key_in_bucket  = true
 }
 
 module "spinnaker_gcp_cloudsql_service_account" {
@@ -137,6 +139,8 @@ module "spinnaker_gcp_cloudsql_service_account" {
   bucket_name          = module.halyard_storage.bucket_name
   gcp_project          = var.gcp_project
   roles                = ["roles/cloudsql.client"]
+  create_and_store_key = true
+  store_key_in_bucket  = true
 }
 
 module "spinnaker_gcp_fiat_service_account" {
@@ -146,6 +150,8 @@ module "spinnaker_gcp_fiat_service_account" {
   bucket_name            = module.halyard_storage.bucket_name
   gcp_project            = var.gcp_project
   roles                  = []
+  create_and_store_key   = true
+  store_key_in_bucket    = true
 }
 
 data "http" "local_outgoing_ip_address" {
@@ -214,6 +220,8 @@ module "onboarding_pubsub_service_account" {
   bucket_name            = module.halyard_storage.bucket_name
   gcp_project            = var.gcp_project
   roles                  = ["roles/storage.admin", "roles/pubsub.subscriber"]
+  create_and_store_key   = true
+  store_key_in_bucket    = true
 }
 
 module "spinnaker_onboarding_service_account" {
@@ -284,6 +292,7 @@ module "halyard_service_account" {
     "roles/iam.serviceAccountUser",
     "roles/iam.serviceAccountTokenCreator"
   ]
+  create_and_store_key = false
 }
 
 resource "google_kms_crypto_key_iam_member" "halyard_encrypt_decrypt" {
@@ -467,10 +476,6 @@ output "spinnaker_halyard_service_account_email" {
 
 output "spinnaker_halyard_service_account_display_name" {
   value = module.halyard_service_account.service_account_display_name
-}
-
-output "spinnaker_halyard_service_account_key_path" {
-  value = module.halyard_service_account.service_account_key_path
 }
 
 output "metrics_yml_files_map" {
