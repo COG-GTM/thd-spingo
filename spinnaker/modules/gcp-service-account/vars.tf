@@ -24,3 +24,9 @@ variable "create_and_store_key" {
   type    = bool
   default = true
 }
+
+variable "self_roles" {
+  type        = list(string)
+  default     = []
+  description = "Roles granted on this service account itself rather than on the project (use for roles/iam.serviceAccountTokenCreator and similar)"
+}

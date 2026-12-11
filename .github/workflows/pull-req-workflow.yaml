@@ -177,6 +177,18 @@ jobs:
         with:
           find_regex: '.*\.sh'
           exclusions: '.*halyard.*'
+  iam-scoping-tests:
+    runs-on: [ubuntu-latest]
+    name: 'Service account IAM scoping tests'
+    steps:
+      - uses: actions/checkout@master
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 'Install test dependencies'
+        run: pip install -r tests/requirements.txt
+      - name: 'Run IAM scoping regression tests'
+        run: python tests/sa-iam-scoping-test.py
   kebab-caser:
     runs-on: [ubuntu-latest]
     name: 'Validate kebab case file naming conventions'
