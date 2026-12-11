@@ -93,6 +93,10 @@ class ProjectLevelImpersonationTest(unittest.TestCase):
             with self.subTest(module=f"{path}:{name}"):
                 self.assertFalse(set(body.get("roles", [])) & IMPERSONATION_ROLES)
 
+    def test_cluster_service_accounts_get_no_project_level_impersonation_roles(self):
+        # module.k8s grants each of these on the project via google_project_iam_member.iam (role = each.value.role).
+        self.assertFalse(set(MODULES["k8s"]["service_account_iam_roles"]) & IMPERSONATION_ROLES)
+
     def test_no_project_iam_member_grants_impersonation_roles(self):
         for path in glob.glob(os.path.join(REPO_ROOT, "**", "*.tf"), recursive=True):
             with open(path) as f:
