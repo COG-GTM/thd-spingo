@@ -287,8 +287,9 @@ module "halyard_service_account" {
 
 # Halyard may only act as the per-cluster Spinnaker service accounts, never as any service account in the project.
 locals {
+  halyard_cluster_sa_roles = ["roles/iam.serviceAccountUser", "roles/iam.serviceAccountTokenCreator"]
   halyard_cluster_sa_grants = {
-    for pair in setproduct(keys(module.k8s.service_account_name_map), ["roles/iam.serviceAccountUser", "roles/iam.serviceAccountTokenCreator"]) :
+    for pair in setproduct(keys(module.k8s.service_account_name_map), local.halyard_cluster_sa_roles) :
     "${pair[0]}/${pair[1]}" => { service_account = pair[0], role = pair[1] }
   }
 }

@@ -45,6 +45,8 @@ def sa_modules():
 
 MAIN = load("spinnaker/main.tf")
 MODULES = dict(blocks(MAIN, "module"))
+LOCALS = {k: v for entry in MAIN.get("locals", []) for k, v in entry.items()}
+HALYARD_CLUSTER_SA_ROLES = {"roles/iam.serviceAccountUser", "roles/iam.serviceAccountTokenCreator"}
 
 
 class ProjectLevelImpersonationTest(unittest.TestCase):
@@ -66,6 +68,7 @@ class ProjectLevelImpersonationTest(unittest.TestCase):
         for _, body in resources(MAIN, "google_service_account_iam_member"):
             if "module.halyard_service_account" in str(body.get("member")):
                 granted.add(str(body.get("role")))
+        granted |= set(LOCALS.get("halyard_cluster_sa_roles", []))
         self.assertNotIn("roles/iam.serviceAccountKeyAdmin", granted)
         self.assertFalse(any("serviceAccountKeyAdmin" in r for r in granted))
 
@@ -78,6 +81,12 @@ class ProjectLevelImpersonationTest(unittest.TestCase):
         self.assertTrue(grants)
         for body in grants:
             self.assertIn("module.k8s.service_account_name_map", body["service_account_id"])
+            self.assertEqual(body["for_each"], "${local.halyard_cluster_sa_grants}")
+            self.assertEqual(body["role"], "${each.value.role}")
+        self.assertEqual(set(LOCALS["halyard_cluster_sa_roles"]), HALYARD_CLUSTER_SA_ROLES)
+        grants_expr = LOCALS["halyard_cluster_sa_grants"]
+        self.assertIn("keys(module.k8s.service_account_name_map)", grants_expr)
+        self.assertIn("local.halyard_cluster_sa_roles", grants_expr)
 
     def test_no_sa_module_passes_impersonation_roles_at_project_level(self):
         for path, name, body in sa_modules():
